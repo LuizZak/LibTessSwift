@@ -8,41 +8,6 @@
 
 import libtess2
 
-public enum WindingRule: Int, CustomStringConvertible, CaseIterable, Sendable {
-    case evenOdd
-    case nonZero
-    case positive
-    case negative
-    case absGeqTwo
-
-    public var description: String {
-        switch self {
-        case .evenOdd:
-            return "evenOdd"
-        case .nonZero:
-            return "nonZero"
-        case .positive:
-            return "positive"
-        case .negative:
-            return "negative"
-        case .absGeqTwo:
-            return "absGeqTwo"
-        }
-    }
-}
-
-public enum ElementType: Int, Sendable {
-    case polygons
-    case connectedPolygons
-    case boundaryContours
-}
-
-public enum ContourOrientation: Sendable {
-    case original
-    case clockwise
-    case counterClockwise
-}
-
 /// Wraps the low-level C libtess2 library in a nice interface for Swift
 public class TessC {
     /// Memory pool - simple struct that is used as `userData` by the `TESSalloc`
@@ -175,7 +140,12 @@ public class TessC {
             }
         }
 
-        _tess.pointee.addContour(size: 3, pointer: vertices, stride: CInt(MemoryLayout<CVector3>.size), count: CInt(vertices.count))
+        _tess.pointee.addContour(
+            size: 3,
+            pointer: vertices,
+            stride: CInt(MemoryLayout<CVector3>.size),
+            count: CInt(vertices.count)
+        )
     }
 
     /// Tesselates a given series of points, and returns the final vector
@@ -192,7 +162,7 @@ public class TessC {
     ///   - vertexSize: Defines the vertex size to fetch with the output. Specifying
     /// .vertex2 on inputs that have 3 coordinates will zero 'z' values of all
     /// coordinates.
-    public func tessellateRaw(windingRule: WindingRule, elementType: ElementType, polySize: Int, vertexSize: VertexSize = .vertex3) throws -> RawTessResult {
+    public func tessellateRaw(windingRule: WindingRule, elementType: ElementType, polySize: Int, vertexSize: VertexSize = .vertex3) throws(TessError) -> RawTessResult {
         if _tess.pointee.tesselate(windingRule: Int32(windingRule.rawValue), elementType: Int32(elementType.rawValue), polySize: Int32(polySize), vertexSize: Int32(vertexSize.rawValue), normal: nil) == 0 {
             throw TessError.tesselationFailed
         }
@@ -237,7 +207,7 @@ public class TessC {
     ///   - vertexSize: Defines the vertex size to fetch with the output. Specifying
     /// .vertex2 on inputs that have 3 coordinates will zero 'z' values of all
     /// coordinates.
-    public func tessellate(windingRule: WindingRule, elementType: ElementType, polySize: Int, vertexSize: VertexSize = .vertex3) throws -> TessResult {
+    public func tessellate(windingRule: WindingRule, elementType: ElementType, polySize: Int, vertexSize: VertexSize = .vertex3) throws(TessError) -> TessResult {
         let tessRaw = try tessellateRaw(windingRule: windingRule, elementType: elementType, polySize: polySize, vertexSize: vertexSize)
 
         var output: [CVector3] = []
@@ -322,7 +292,7 @@ public extension TessC {
     ///
     /// - Parameter vertices: Set of vertices to tesselate.
     /// - Returns: Pair of vertices/indices outputted by tesselation
-    static func tesselate2d<T: Vector2Representable>(polygon: some Sequence<T>) throws -> (vertices: [CVector3], indices: [Int]) {
+    static func tesselate2d<T: Vector2Representable>(polygon: some Sequence<T>) throws(TessError) -> (vertices: [CVector3], indices: [Int]) {
         guard let tess = TessC() else {
             throw TessError.tessCInitFailed
         }
@@ -359,7 +329,7 @@ public extension TessC {
     ///
     /// - Parameter vertices: Set of vertices to tesselate.
     /// - Returns: Pair of vertices/indices outputted by tesselation
-    static func tesselate3d<T: Vector3Representable>(polygon: some Sequence<T>) throws -> (vertices: [CVector3], indices: [Int]) {
+    static func tesselate3d<T: Vector3Representable>(polygon: some Sequence<T>) throws(TessError) -> (vertices: [CVector3], indices: [Int]) {
         guard let tess = TessC() else {
             throw TessError.tessCInitFailed
         }
@@ -388,4 +358,39 @@ public extension TessC {
 
         return (tessResult.vertices, indices)
     }
+}
+
+public enum WindingRule: Int, CustomStringConvertible, CaseIterable, Sendable {
+    case evenOdd
+    case nonZero
+    case positive
+    case negative
+    case absGeqTwo
+
+    public var description: String {
+        switch self {
+        case .evenOdd:
+            return "evenOdd"
+        case .nonZero:
+            return "nonZero"
+        case .positive:
+            return "positive"
+        case .negative:
+            return "negative"
+        case .absGeqTwo:
+            return "absGeqTwo"
+        }
+    }
+}
+
+public enum ElementType: Int, Sendable {
+    case polygons
+    case connectedPolygons
+    case boundaryContours
+}
+
+public enum ContourOrientation: Sendable {
+    case original
+    case clockwise
+    case counterClockwise
 }

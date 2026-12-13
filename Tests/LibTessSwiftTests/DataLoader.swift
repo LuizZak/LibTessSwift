@@ -97,11 +97,11 @@ final class DataLoader {
                     throw DataError.invalidInputData
                 }
             } else {
-                var x: Float = 0, y: Float = 0, z: Float = 0
-
                 if lexer.isEof() {
                     throw DataError.invalidInputData
                 }
+
+                var x: Float = 0, y: Float = 0, z: Float = 0
 
                 x = try lexer.lexFloat()
                 lexer.skipComma()
