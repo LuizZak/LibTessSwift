@@ -6,25 +6,6 @@
 //
 //
 
-#if os(macOS) || os(iOS) || os(macOS) || os(tvOS) || os(watchOS)
-import Darwin.C
-#elseif os(Linux)
-import Glibc
-#else
-#error("Unsupported platform")
-#endif
-
-func stdAlloc(userData: UnsafeMutableRawPointer?, size: Int) -> UnsafeMutableRawPointer {
-    let allocated = userData?.assumingMemoryBound(to: Int.self)
-    allocated?.pointee += size
-
-    return malloc(size)
-}
-
-func stdFree(userData: UnsafeMutableRawPointer?, ptr: UnsafeMutableRawPointer) {
-    free(ptr)
-}
-
 struct MemPool: BitwiseCopyable {
     var buffer: UnsafeMutableBufferPointer<UInt8>
     var size: Int
