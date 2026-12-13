@@ -25,7 +25,7 @@ func stdFree(userData: UnsafeMutableRawPointer?, ptr: UnsafeMutableRawPointer) {
     free(ptr)
 }
 
-struct MemPool {
+struct MemPool: BitwiseCopyable {
     var buffer: UnsafeMutableBufferPointer<UInt8>
     var size: Int
 }

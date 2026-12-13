@@ -10,59 +10,6 @@ import Foundation
 import LibTessSwift
 import MiniLexer
 
-struct Color {
-    static let white = Color(red: 1, green: 1, blue: 1, alpha: 1)
-
-    var red: Float
-    var green: Float
-    var blue: Float
-    var alpha: Float
-
-    fileprivate static func fromRGBA(red: Int, green: Int, blue: Int, alpha: Int = 255) -> Color {
-        let rf = Float(red) / 255
-        let gf = Float(green) / 255
-        let bf = Float(blue) / 255
-        let af = Float(alpha) / 255
-
-        return Color(red: rf, green: gf, blue: bf, alpha: af)
-    }
-}
-
-struct PolygonPoint: CustomStringConvertible {
-    var x: Float, y: Float, z: Float
-    var color: Color
-
-    init(x: Float, y: Float, z: Float, color: Color) {
-        self.x = x
-        self.y = y
-        self.z = z
-        self.color = color
-    }
-
-    var description: String {
-        return "\(x), \(y), \(z)"
-    }
-}
-
-struct Polygon {
-    var points: [PolygonPoint] = []
-    var orientation: ContourOrientation = ContourOrientation.original
-
-    init() {
-
-    }
-
-    init<S: Sequence>(_ s: S, orientation: ContourOrientation = .original) where S.Iterator.Element == PolygonPoint {
-        points = Array(s)
-        self.orientation = orientation
-    }
-}
-
-struct PolygonSet {
-    var polygons: [Polygon] = []
-    var hasColors = false
-}
-
 final class DataLoader {
     var assets: [String: Asset]
 
@@ -213,6 +160,55 @@ final class DataLoader {
             self.path = path
         }
     }
+}
+
+struct Color {
+    static let white = Color(red: 1, green: 1, blue: 1, alpha: 1)
+
+    var red: Float
+    var green: Float
+    var blue: Float
+    var alpha: Float
+
+    fileprivate static func fromRGBA(red: Int, green: Int, blue: Int, alpha: Int = 255) -> Color {
+        let rf = Float(red) / 255
+        let gf = Float(green) / 255
+        let bf = Float(blue) / 255
+        let af = Float(alpha) / 255
+
+        return Color(red: rf, green: gf, blue: bf, alpha: af)
+    }
+}
+
+struct PolygonPoint: CustomStringConvertible {
+    var x: Float, y: Float, z: Float
+    var color: Color
+
+    init(x: Float, y: Float, z: Float, color: Color) {
+        self.x = x
+        self.y = y
+        self.z = z
+        self.color = color
+    }
+
+    var description: String {
+        return "\(x), \(y), \(z)"
+    }
+}
+
+struct Polygon {
+    var points: [PolygonPoint] = []
+    var orientation: ContourOrientation = ContourOrientation.original
+
+    init<S: Sequence>(_ s: S, orientation: ContourOrientation = .original) where S.Iterator.Element == PolygonPoint {
+        points = Array(s)
+        self.orientation = orientation
+    }
+}
+
+struct PolygonSet {
+    var polygons: [Polygon] = []
+    var hasColors = false
 }
 
 extension Lexer {

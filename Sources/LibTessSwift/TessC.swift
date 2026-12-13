@@ -44,7 +44,7 @@ public enum ContourOrientation: Sendable {
 }
 
 /// Wraps the low-level C libtess2 library in a nice interface for Swift
-open class TessC {
+public class TessC {
     /// Memory pool - simple struct that is used as `userData` by the `TESSalloc`
     /// methods.
     /// Nil, if not using memory pooling.
@@ -69,7 +69,7 @@ open class TessC {
     /// If you want to manually manage a libtess2's tesselator lifetime, use
     /// `Tesselator.create(allocator:)` and `Tesselator.destroy(_:Tesselator)`
     /// instead.
-    public var tess: UnsafePointer<Tesselator> {
+    var tess: UnsafePointer<Tesselator> {
         return UnsafePointer(_tess)
     }
 
@@ -84,31 +84,6 @@ open class TessC {
             _tess.pointee.setNoEmptyPolygons(newValue)
         }
     }
-
-    /// List of vertices tesselated.
-    ///
-    /// Is nil, until a tesselation (CVector3-variant) is performed.
-    public var vertices: [CVector3]?
-
-    /// Raw list of vertices tesselated.
-    ///
-    /// Is nil, until a tesselation (any variant) is performed.
-    public var verticesRaw: [TESSreal]?
-
-    /// List of elements tesselated.
-    ///
-    /// Is nil, until a tesselation is performed.
-    public var elements: [Int]?
-
-    /// Number of vertices present.
-    ///
-    /// Is 0, until a tesselation is performed.
-    public var vertexCount: Int = 0
-
-    /// Number of elements present.
-    ///
-    /// Is 0, until a tesselation is performed.
-    public var elementCount: Int = 0
 
     /// Tries to init this tesselator
     /// Optionally specifies whether to use memory pooling, and the memory size
@@ -181,7 +156,7 @@ open class TessC {
     ///   - vertices: Raw vertices to add
     ///   - vertexSize: Size of vertices. This will change the size of the stride
     /// when adding the contour, as well.
-    open func addContourRaw(_ vertices: [TESSreal], vertexSize: VertexSize) {
+    public func addContourRaw(_ vertices: [TESSreal], vertexSize: VertexSize) {
         if vertices.count % vertexSize.rawValue != 0 {
             print("Warning: Vertices array provided has wrong count! Expected multiple of \(vertexSize.rawValue), received \(vertices.count).")
         }
@@ -201,12 +176,12 @@ open class TessC {
     ///   - forceOrientation: Whether to force orientation of contour in some way.
     /// Defaults to `.original`, which adds contour as-is with no modifications
     /// to orientation.
-    open func addContour(_ vertices: [CVector3], _ forceOrientation: ContourOrientation = .original) {
+    public func addContour(_ vertices: [CVector3], _ forceOrientation: ContourOrientation = .original) {
         var vertices = vertices
 
         // Re-orientation
         if forceOrientation != .original {
-            let area = signedArea(vertices)
+            let area = Self.signedArea(vertices)
 
             if (forceOrientation == .clockwise && area < 0.0) || (forceOrientation == .counterClockwise && area > 0.0) {
                 vertices = vertices.reversed()
@@ -230,8 +205,7 @@ open class TessC {
     ///   - vertexSize: Defines the vertex size to fetch with the output. Specifying
     /// .vertex2 on inputs that have 3 coordinates will zero 'z' values of all
     /// coordinates.
-    @discardableResult
-    open func tessellateRaw(windingRule: WindingRule, elementType: ElementType, polySize: Int, vertexSize: VertexSize = .vertex3) throws -> (vertices: [TESSreal], indices: [Int]) {
+    public func tessellateRaw(windingRule: WindingRule, elementType: ElementType, polySize: Int, vertexSize: VertexSize = .vertex3) throws -> RawTessResult {
         if _tess.pointee.tesselate(windingRule: Int32(windingRule.rawValue), elementType: Int32(elementType.rawValue), polySize: Int32(polySize), vertexSize: Int32(vertexSize.rawValue), normal: nil) == 0 {
             throw TessError.tesselationFailed
         }
@@ -244,24 +218,22 @@ open class TessC {
         let stride = vertexSize.rawValue
 
         let output = Array(UnsafeBufferPointer(start: verts, count: nVerts * stride))
+        let invIndex = ~TESSindex.zero
 
         var indicesOut: [Int] = []
 
         for i in 0..<nElements {
             let p = elements + i * polySize
 
-            for j in 0..<polySize where p[j] != ~TESSindex() {
+            for j in 0..<polySize where p[j] != invIndex {
                 indicesOut.append(Int(p[j]))
             }
         }
 
-        verticesRaw = output
-        vertexCount = nVerts
-        elementCount = nElements
+        let vertexCount = nVerts
+        let elementCount = nElements
 
-        self.elements = indicesOut
-
-        return (output, indicesOut)
+        return RawTessResult(verticesRaw: output, elements: indicesOut, vertexCount: vertexCount, elementCount: elementCount)
     }
 
     /// Tesselates a given series of points, and returns the final vector
@@ -278,28 +250,25 @@ open class TessC {
     ///   - vertexSize: Defines the vertex size to fetch with the output. Specifying
     /// .vertex2 on inputs that have 3 coordinates will zero 'z' values of all
     /// coordinates.
-    @discardableResult
-    open func tessellate(windingRule: WindingRule, elementType: ElementType, polySize: Int, vertexSize: VertexSize = .vertex3) throws -> (vertices: [CVector3], indices: [Int]) {
-        let (verts, i) = try tessellateRaw(windingRule: windingRule, elementType: elementType, polySize: polySize, vertexSize: vertexSize)
+    public func tessellate(windingRule: WindingRule, elementType: ElementType, polySize: Int, vertexSize: VertexSize = .vertex3) throws -> TessResult {
+        let tessRaw = try tessellateRaw(windingRule: windingRule, elementType: elementType, polySize: polySize, vertexSize: vertexSize)
 
         var output: [CVector3] = []
-        output.reserveCapacity(vertexCount)
+        output.reserveCapacity(tessRaw.vertexCount)
 
         let stride: Int = vertexSize.rawValue
-        for i in 0..<vertexCount {
-            let x = verts[i * stride]
-            let y = verts[i * stride + 1]
-            let z = vertexSize == .vertex3 ? verts[i * stride + 2] : 0
+        for i in 0..<tessRaw.vertexCount {
+            let x = tessRaw.verticesRaw[i * stride]
+            let y = tessRaw.verticesRaw[i * stride + 1]
+            let z = vertexSize == .vertex3 ? tessRaw.verticesRaw[i * stride + 2] : 0
 
             output.append(CVector3(x: x, y: y, z: z))
         }
 
-        vertices = output
-
-        return (output, i)
+        return TessResult(vertices: output, elements: tessRaw.elements, vertexCount: tessRaw.vertexCount, elementCount: tessRaw.elementCount)
     }
 
-    private func signedArea(_ vertices: [CVector3]) -> TESSreal {
+    private static func signedArea(_ vertices: [CVector3]) -> TESSreal {
         var area: TESSreal = 0.0
 
         for i in 0..<vertices.count {
@@ -316,6 +285,7 @@ open class TessC {
     public enum TessError: Error {
         /// Error when a tessTesselate() call fails.
         case tesselationFailed
+
         /// Error thrown by TessC.tesselate static method when TessC initialization
         /// failed.
         case tessCInitFailed
@@ -329,6 +299,34 @@ open class TessC {
         case vertex2 = 2
         case vertex3 = 3
     }
+
+    public struct RawTessResult {
+        /// Raw list of vertices tesselated.
+        public var verticesRaw: [TESSreal]
+
+        /// List of elements tesselated.
+        public var elements: [Int]
+
+        /// Number of vertices present.
+        public var vertexCount: Int = 0
+
+        /// Number of elements present.
+        public var elementCount: Int = 0
+    }
+
+    public struct TessResult {
+        /// List of vertices tesselated.
+        public var vertices: [CVector3]
+
+        /// List of elements tesselated.
+        public var elements: [Int]
+
+        /// Number of vertices present.
+        public var vertexCount: Int = 0
+
+        /// Number of elements present.
+        public var elementCount: Int = 0
+    }
 }
 
 // MARK: - Helper static members
@@ -337,7 +335,7 @@ public extension TessC {
     ///
     /// - Parameter vertices: Set of vertices to tesselate.
     /// - Returns: Pair of vertices/indices outputted by tesselation
-    static func tesselate2d(polygon: [Vector2Representable]) throws -> (vertices: [CVector3], indices: [Int]) {
+    static func tesselate2d<T: Vector2Representable>(polygon: some Sequence<T>) throws -> (vertices: [CVector3], indices: [Int]) {
         guard let tess = TessC() else {
             throw TessError.tessCInitFailed
         }
@@ -350,24 +348,21 @@ public extension TessC {
 
         tess.addContour(contour)
 
-        try tess.tessellate(windingRule: .evenOdd, elementType: .polygons, polySize: polySize)
+        let tessResult = try tess.tessellate(windingRule: .evenOdd, elementType: .polygons, polySize: polySize)
 
-        let result: [CVector3] = tess.vertices!
         var indices: [Int] = []
-
-        for i in 0..<tess.elementCount
-        {
-            for j in 0..<polySize
-            {
-                let index = tess.elements![i * polySize + j]
-                if (index == -1) {
+        for i in 0..<tessResult.elementCount {
+            for j in 0..<polySize {
+                let index = tessResult.elements[i * polySize + j]
+                if index == -1 {
                     continue
                 }
+
                 indices.append(index)
             }
         }
 
-        return (result, indices)
+        return (tessResult.vertices, indices)
     }
 
     /// Tesselates a set of 3d coordinates.
@@ -377,7 +372,7 @@ public extension TessC {
     ///
     /// - Parameter vertices: Set of vertices to tesselate.
     /// - Returns: Pair of vertices/indices outputted by tesselation
-    static func tesselate3d(polygon: [Vector3Representable]) throws -> (vertices: [CVector3], indices: [Int]) {
+    static func tesselate3d<T: Vector3Representable>(polygon: some Sequence<T>) throws -> (vertices: [CVector3], indices: [Int]) {
         guard let tess = TessC() else {
             throw TessError.tessCInitFailed
         }
@@ -390,19 +385,20 @@ public extension TessC {
 
         tess.addContour(contour)
 
-        try tess.tessellate(windingRule: .evenOdd, elementType: .polygons, polySize: polySize)
-        var indices: [Int] = []
+        let tessResult = try tess.tessellate(windingRule: .evenOdd, elementType: .polygons, polySize: polySize)
 
-        for i in 0..<tess.elementCount {
+        var indices: [Int] = []
+        for i in 0..<tessResult.elementCount {
             for j in 0..<polySize {
-                let index = tess.elements![i * polySize + j]
-                if (index == -1) {
+                let index = tessResult.elements[i * polySize + j]
+                if index == -1 {
                     continue
                 }
+
                 indices.append(index)
             }
         }
 
-        return (tess.vertices!, indices)
+        return (tessResult.vertices, indices)
     }
 }

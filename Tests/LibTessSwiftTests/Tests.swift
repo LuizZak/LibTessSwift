@@ -6,18 +6,21 @@ import MiniLexer
 class Tests: XCTestCase {
     var OutputTestData = false
 
-    func testTesselate_WithSingleTriangle_ProducesSameTriangle() throws {
+    func testTesselate_withSingleTriangle_producesSameTriangle() throws {
         let data = "0,0,0\n0,1,0\n1,1,0"
         var indices: [Int] = []
         let expectedIndices = [0, 1, 2]
 
-        let tess = try setupTess(withString: data)
+        guard let tess = try setupTess(withString: data) else {
+            XCTFail("Failed to allocate tesselator")
+            return
+        }
 
-        try tess.tessellate(windingRule: WindingRule.evenOdd, elementType: ElementType.polygons, polySize: 3)
+        let tessResult = try tess.tessellate(windingRule: WindingRule.evenOdd, elementType: ElementType.polygons, polySize: 3)
 
-        for i in 0..<tess.elementCount {
+        for i in 0..<tessResult.elementCount {
             for j in 0..<3 {
-                let index = tess.elements![i * 3 + j]
+                let index = tessResult.elements[i * 3 + j]
                 indices.append(index)
             }
         }
@@ -26,28 +29,33 @@ class Tests: XCTestCase {
     }
 
     // From https://github.com/memononen/libtess2/issues/14
-    public func testTesselate_WithThinQuad_DoesNotCrash() throws {
+    public func testTesselate_withThinQuad_doesNotCrash() throws {
         let data = "9.5,7.5,-0.5\n9.5,2,-0.5\n9.5,2,-0.4999999701976776123\n9.5,7.5,-0.4999999701976776123"
 
-        let tess = try setupTess(withString: data)
+        guard let tess = try setupTess(withString: data) else {
+            XCTFail("Failed to allocate tesselator")
+            return
+        }
 
-        try tess.tessellate(windingRule: WindingRule.evenOdd, elementType: ElementType.polygons, polySize: 3)
+        _=try tess.tessellate(windingRule: WindingRule.evenOdd, elementType: ElementType.polygons, polySize: 3)
     }
 
-
     // From https://github.com/speps/LibTessDotNet/issues/1
-    public func testTesselate_WithIssue1Quad_ReturnsSameResultAsLibtess2() throws {
+    public func testTesselate_withIssue1Quad_returnsSameResultAsLibtess2() throws {
         let data = "50,50\n300,50\n300,200\n50,200"
         var indices: [Int] = []
         let expectedIndices = [ 0, 1, 2, 1, 0, 3 ]
 
-        let tess = try setupTess(withString: data)
+        guard let tess = try setupTess(withString: data) else {
+            XCTFail("Failed to allocate tesselator")
+            return
+        }
 
-        try tess.tessellate(windingRule: WindingRule.evenOdd, elementType: ElementType.polygons, polySize: 3)
+        let tessResult = try tess.tessellate(windingRule: WindingRule.evenOdd, elementType: ElementType.polygons, polySize: 3)
 
-        for i in 0..<tess.elementCount {
+        for i in 0..<tessResult.elementCount {
             for j in 0..<3 {
-                let index = tess.elements![i * 3 + j]
+                let index = tessResult.elements[i * 3 + j]
                 indices.append(index)
             }
         }
@@ -56,25 +64,29 @@ class Tests: XCTestCase {
     }
 
     // From https://github.com/speps/LibTessDotNet/issues/1
-    public func testTesselate_WithNoEmptyPolygonsTrue_RemovesEmptyPolygons() throws {
+    public func testTesselate_withNoEmptyPolygonsTrue_removesEmptyPolygons() throws {
         let data = "2,0,4\n2,0,2\n4,0,2\n4,0,0\n0,0,0\n0,0,4"
         var indices: [Int] = []
         let expectedIndices = [ 0, 1, 2, 2, 3, 4, 3, 1, 5 ]
 
-        let tess = try setupTess(withString: data)
-        tess.noEmptyPolygons = true
-        try tess.tessellate(windingRule: .evenOdd, elementType: .polygons, polySize: 3)
+        guard let tess = try setupTess(withString: data) else {
+            XCTFail("Failed to allocate tesselator")
+            return
+        }
 
-        for i in 0..<tess.elementCount {
+        tess.noEmptyPolygons = true
+        let tessResult = try tess.tessellate(windingRule: .evenOdd, elementType: .polygons, polySize: 3)
+
+        for i in 0..<tessResult.elementCount {
             for j in 0..<3 {
-                let index = tess.elements![i * 3 + j]
+                let index = tessResult.elements[i * 3 + j]
                 indices.append(index)
             }
         }
         XCTAssertEqual(expectedIndices, indices)
     }
 
-    public func testTesselate_CalledTwiceOnSameInstance_DoesNotCrash() throws {
+    public func testTesselate_calledTwiceOnSameInstance_doesNotCrash() throws {
         let data = "0,0,0\n0,1,0\n1,1,0"
         var indices: [Int] = []
         let expectedIndices = [ 0, 1, 2 ]
@@ -86,11 +98,11 @@ class Tests: XCTestCase {
 
         // Call once
         PolyConvert.toTessC(pset: pset, tess: tess)
-        try tess.tessellate(windingRule: .evenOdd, elementType: .polygons, polySize: 3)
+        var tessResult = try tess.tessellate(windingRule: .evenOdd, elementType: .polygons, polySize: 3)
 
-        for i in 0..<tess.elementCount {
+        for i in 0..<tessResult.elementCount {
             for j in 0..<3 {
-                let index = tess.elements![i * 3 + j]
+                let index = tessResult.elements[i * 3 + j]
                 indices.append(index)
             }
         }
@@ -99,12 +111,12 @@ class Tests: XCTestCase {
 
         // Call twice
         PolyConvert.toTessC(pset: pset, tess: tess)
-        try tess.tessellate(windingRule: .evenOdd, elementType: .polygons, polySize: 3)
+        tessResult = try tess.tessellate(windingRule: .evenOdd, elementType: .polygons, polySize: 3)
 
         indices.removeAll()
-        for i in 0..<tess.elementCount {
+        for i in 0..<tessResult.elementCount {
             for j in 0..<3 {
-                let index = tess.elements![i * 3 + j]
+                let index = tessResult.elements[i * 3 + j]
                 indices.append(index)
             }
         }
@@ -126,7 +138,7 @@ class Tests: XCTestCase {
         let tess = TessC()!
         PolyConvert.toTessC(pset: pset, tess: tess)
 
-        try tess.tessellate(
+        let tessResult = try tess.tessellate(
             windingRule: data.winding,
             elementType: .polygons,
             polySize: data.elementSize
@@ -148,12 +160,9 @@ class Tests: XCTestCase {
 
         var indices: [Int] = []
 
-        guard let elements = tess.elements else {
-            XCTFail("Unexpected empty elements pointer for test result for \(data.assetName)")
-            return
-        }
+        let elements = tessResult.elements
 
-        for i in 0..<tess.elementCount {
+        for i in 0..<tessResult.elementCount {
             for j in 0..<data.elementSize {
                 let index = elements[i * data.elementSize + j]
                 indices.append(index)
@@ -162,7 +171,7 @@ class Tests: XCTestCase {
 
         if testData.indices != indices {
             XCTFail("Failed test: '\(data.assetName)' winding: \(data.winding.description) (\(data.winding.rawValue)) element size: \(data.elementSize)")
-            //print(testData.indices, indices)
+            print(testData.indices, indices)
             return
         }
 
@@ -177,10 +186,14 @@ class Tests: XCTestCase {
 
             let pset = try loader.getAsset(name: data.assetName)!.polygon!
 
-            let tess = TessC()!
+            guard let tess = TessC() else {
+                XCTFail("Failed to allocate tesselator library")
+                return
+            }
+
             PolyConvert.toTessC(pset: pset, tess: tess)
 
-            try tess.tessellate(
+            let tessResult = try tess.tessellate(
                 windingRule: data.winding,
                 elementType: .polygons,
                 polySize: data.elementSize
@@ -202,12 +215,9 @@ class Tests: XCTestCase {
 
             var indices: [Int] = []
 
-            guard let elements = tess.elements else {
-                XCTFail("Unexpected empty elements pointer for test result for \(data.assetName)")
-                break
-            }
+            let elements = tessResult.elements
 
-            for i in 0..<tess.elementCount {
+            for i in 0..<tessResult.elementCount {
                 for j in 0..<data.elementSize {
                     let index = elements[i * data.elementSize + j]
                     indices.append(index)
@@ -216,67 +226,12 @@ class Tests: XCTestCase {
 
             if testData.indices != indices {
                 XCTFail("Failed test: '\(data.assetName)' winding: \(data.winding.description) (\(data.winding.rawValue)) element size: \(data.elementSize)")
-                //print(testData.indices, indices)
+                print(testData.indices, indices)
                 break
             }
 
             print("Test '\(data.assetName)' winding: \(data.winding.description) (\(data.winding.rawValue)) element size: \(data.elementSize) succeeded!")
         }
-    }
-
-    func _testTessellate_WithAssets_ReturnsExpectedTriangulation() throws {
-        nonisolated(unsafe)
-        let loader = try DataLoader()
-
-        // Multi-task the test
-        let queue = OperationQueue()
-
-        for data in loader.testCaseData() {
-            queue.addOperation {
-                do {
-                    let pset = try loader.getAsset(name: data.assetName)!.polygon!
-                    let tess = TessC()!
-                    PolyConvert.toTessC(pset: pset, tess: tess)
-                    try tess.tessellate(
-                        windingRule: data.winding,
-                        elementType: .polygons,
-                        polySize: data.elementSize
-                    )
-
-                    let resourceUrl =
-                        data.assetURL
-                            .deletingPathExtension()
-                            .appendingPathExtension("testdat")
-
-                    let reader = try FileReader(fileUrl: resourceUrl)
-
-                    guard let testData = try Tests.parseTestData(data.winding, data.elementSize, reader) else {
-                        XCTFail("Unexpected empty data for test result for \(data.assetName)")
-                        return
-                    }
-
-                    XCTAssertEqual(testData.elementSize, data.elementSize)
-
-                    var indices: [Int] = []
-
-                    for i in 0..<tess.elementCount {
-                        for j in 0..<data.elementSize {
-                            let index = tess.elements![i * data.elementSize + j]
-                            indices.append(index)
-                        }
-                    }
-
-                    if testData.indices != indices {
-                        XCTFail("Failed test: winding: \(data.winding.rawValue) file: \(data.assetName) element size: \(data.elementSize)")
-                        print(testData.indices, indices)
-                    }
-                } catch {
-                    XCTFail("Failed test: winding: \(data.winding.rawValue) file: \(data.assetName) element size: \(data.elementSize) - caught unexpected error \(error)")
-                }
-            }
-        }
-
-        queue.waitUntilAllOperationsAreFinished()
     }
 }
 
@@ -360,11 +315,13 @@ extension Tests {
         return TestData(indices: indices, elementSize: elementSize)
     }
 
-    func setupTess(withString string: String) throws -> TessC {
+    func setupTess(withString string: String) throws -> TessC? {
         let reader = FileReader(string: string)
 
         let pset = try DataLoader.loadData(reader: reader)
-        let tess = TessC()!
+        guard let tess = TessC() else {
+            return nil
+        }
 
         PolyConvert.toTessC(pset: pset, tess: tess)
 
@@ -383,7 +340,7 @@ struct TestCaseData: CustomStringConvertible {
     }
 }
 
-class TestData {
+struct TestData {
     var elementSize: Int
     var indices: [Int]
 

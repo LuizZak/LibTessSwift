@@ -36,7 +36,7 @@ public typealias CVector3 = float3
 #else // canImport(simd)
 
 /// The default 3D vector representation used by LibTessSwift.
-public struct CVector3: Hashable {
+public struct CVector3: Hashable, Sendable, BitwiseCopyable {
     public var x: TESSreal
     public var y: TESSreal
     public var z: TESSreal

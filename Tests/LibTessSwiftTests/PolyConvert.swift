@@ -1,6 +1,6 @@
 import LibTessSwift
 
-class PolyConvert {
+enum PolyConvert {
     static func toTessC(pset: PolygonSet, tess: TessC) {
         for poly in pset.polygons {
             var v: [CVector3] = []
