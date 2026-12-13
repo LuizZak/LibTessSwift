@@ -42,10 +42,10 @@ final class DataLoader {
         if asset.polygon == nil {
             let reader = try Lexer(fileUrl: asset.path)
 
-            asset.polygon = try DataLoader.loadData(reader: reader)
+            assets[name]?.polygon = try DataLoader.loadData(reader: reader)
         }
 
-        return asset
+        return assets[name]
     }
 
     static func loadData(reader: Lexer) throws -> PolygonSet {
@@ -150,7 +150,7 @@ final class DataLoader {
         case invalidInputData
     }
 
-    class Asset {
+    struct Asset {
         var name: String
         var path: URL
         var polygon: PolygonSet?

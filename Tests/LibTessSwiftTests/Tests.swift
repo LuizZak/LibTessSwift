@@ -124,67 +124,16 @@ class Tests: XCTestCase {
         XCTAssertEqual(expectedIndices, indices)
     }
 
-    func _testTesselate_clipper() throws {
-        let loader = try DataLoader()
-
-        guard let data = loader.testCaseData().first(where: { $0.assetName == "clipper" }) else {
-            return
-        }
-
-        print("Starting test '\(data.assetName)' winding: \(data.winding.description) (\(data.winding.rawValue)) element size: \(data.elementSize)...")
-
-        let pset = try loader.getAsset(name: data.assetName)!.polygon!
-
-        let tess = TessC()!
-        PolyConvert.toTessC(pset: pset, tess: tess)
-
-        let tessResult = try tess.tessellate(
-            windingRule: data.winding,
-            elementType: .polygons,
-            polySize: data.elementSize
-        )
-
-        let resourceUrl =
-            data.assetURL
-                .deletingPathExtension()
-                .appendingPathExtension("testdat")
-
-        let reader = try Lexer(fileUrl: resourceUrl)
-
-        guard let testData = try Tests.parseTestData(data.winding, data.elementSize, reader) else {
-            XCTFail("Unexpected empty data for test result for \(data.assetName)")
-            return
-        }
-
-        XCTAssertEqual(testData.elementSize, data.elementSize)
-
-        var indices: [Int] = []
-
-        let elements = tessResult.elements
-
-        for i in 0..<tessResult.elementCount {
-            for j in 0..<data.elementSize {
-                let index = elements[i * data.elementSize + j]
-                indices.append(index)
-            }
-        }
-
-        if testData.indices != indices {
-            XCTFail("Failed test: '\(data.assetName)' winding: \(data.winding.description) (\(data.winding.rawValue)) element size: \(data.elementSize)")
-            print(testData.indices, indices)
-            return
-        }
-
-        print("Test '\(data.assetName)' winding: \(data.winding.description) (\(data.winding.rawValue)) element size: \(data.elementSize) succeeded!")
-    }
-
     func testTessellate_withAssets_returnsExpectedTriangulation() throws {
         let loader = try DataLoader()
 
         for data in loader.testCaseData().sorted(by: { $0.assetName < $1.assetName }) {
             print("Starting test '\(data.assetName)' winding: \(data.winding.description) (\(data.winding.rawValue)) element size: \(data.elementSize)...")
 
-            let pset = try loader.getAsset(name: data.assetName)!.polygon!
+            guard let pset = try loader.getAsset(name: data.assetName)?.polygon else {
+                XCTFail("Failed to find polygon from test asset data")
+                return
+            }
 
             guard let tess = TessC() else {
                 XCTFail("Failed to allocate tesselator library")
