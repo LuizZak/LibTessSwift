@@ -242,17 +242,11 @@ extension Lexer {
         }
 
         let string = range.string()
-        return try string.withCString { pointer -> Int in
-            errno = 0
-
-            let result = atol(pointer)
-
-            if errno != 0 {
-                throw syntaxError("Expected integer value")
-            }
-
-            return result
+        if let value = Int(string) {
+            return value
         }
+
+        throw syntaxError("Expected integer value")
     }
 
     /// Attempts to lex a floating point literal from the current point in the
