@@ -40,7 +40,7 @@ final class DataLoader {
         }
 
         if asset.polygon == nil {
-            let reader = try FileReader(fileUrl: asset.path)
+            let reader = try Lexer(fileUrl: asset.path)
 
             asset.polygon = try DataLoader.loadData(reader: reader)
         }
@@ -48,7 +48,7 @@ final class DataLoader {
         return asset
     }
 
-    static func loadData(reader: FileReader) throws -> PolygonSet {
+    static func loadData(reader: Lexer) throws -> PolygonSet {
         var points: [PolygonPoint] = []
         var polys = PolygonSet()
 

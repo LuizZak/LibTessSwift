@@ -91,7 +91,7 @@ class Tests: XCTestCase {
         var indices: [Int] = []
         let expectedIndices = [ 0, 1, 2 ]
 
-        let reader = FileReader(string: data)
+        let reader = Lexer(input: data)
 
         let pset = try DataLoader.loadData(reader: reader)
         let tess = TessC()!
@@ -149,7 +149,7 @@ class Tests: XCTestCase {
                 .deletingPathExtension()
                 .appendingPathExtension("testdat")
 
-        let reader = try FileReader(fileUrl: resourceUrl)
+        let reader = try Lexer(fileUrl: resourceUrl)
 
         guard let testData = try Tests.parseTestData(data.winding, data.elementSize, reader) else {
             XCTFail("Unexpected empty data for test result for \(data.assetName)")
@@ -204,7 +204,7 @@ class Tests: XCTestCase {
                     .deletingPathExtension()
                     .appendingPathExtension("testdat")
 
-            let reader = try FileReader(fileUrl: resourceUrl)
+            let reader = try Lexer(fileUrl: resourceUrl)
 
             guard let testData = try Tests.parseTestData(data.winding, data.elementSize, reader) else {
                 XCTFail("Unexpected empty data for test result for \(data.assetName)")
@@ -272,7 +272,7 @@ extension Tests {
     public static func parseTestData(
         _ winding: WindingRule,
         _ elementSize: Int,
-        _ reader: FileReader
+        _ reader: Lexer
     ) throws -> TestData? {
         var lines: [String] = []
         var found = false
@@ -316,7 +316,7 @@ extension Tests {
     }
 
     func setupTess(withString string: String) throws -> TessC? {
-        let reader = FileReader(string: string)
+        let reader = Lexer(input: string)
 
         let pset = try DataLoader.loadData(reader: reader)
         guard let tess = TessC() else {
