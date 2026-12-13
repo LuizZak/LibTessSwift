@@ -17,7 +17,7 @@ import Glibc
 func stdAlloc(userData: UnsafeMutableRawPointer?, size: Int) -> UnsafeMutableRawPointer {
     let allocated = userData?.assumingMemoryBound(to: Int.self)
     allocated?.pointee += size
-    
+
     return malloc(size)
 }
 
@@ -35,20 +35,20 @@ func poolAlloc(userData: UnsafeMutableRawPointer?, size: Int) -> UnsafeMutableRa
         print("Missing pool allocator's MemPool parameter")
         return nil
     }
-    
+
     let pool = userData.assumingMemoryBound(to: MemPool.self)
-    
-    let size = (size+0x7) & ~0x7
-    
+
+    let size = (size + 0x7) & ~0x7
+
     if pool.pointee.size + size < pool.pointee.buffer.count {
         let ptr = pool.pointee.buffer.baseAddress! + pool.pointee.size
         pool.pointee.size += size
-        
+
         return UnsafeMutableRawPointer(ptr)
     }
-    
+
     print("out of mem: \(pool.pointee.size + size) < \(pool.pointee.buffer.count)!\n")
-    
+
     return nil
 }
 

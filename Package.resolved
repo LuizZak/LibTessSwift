@@ -1,16 +1,15 @@
 {
-  "object": {
-    "pins": [
-      {
-        "package": "MiniLexer",
-        "repositoryURL": "https://github.com/LuizZak/MiniLexer.git",
-        "state": {
-          "branch": null,
-          "revision": "4da97d6f92d79402cd3cf35d6438ec723554ae7c",
-          "version": "0.9.5"
-        }
+  "originHash" : "15c247aa73dbd83b09236812ecd901cd943335f2e7aaf2c9899cd32e3f693d88",
+  "pins" : [
+    {
+      "identity" : "minilexer",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/LuizZak/MiniLexer.git",
+      "state" : {
+        "revision" : "6ba7743af9d2729372a2c09ee532fc350950dbae",
+        "version" : "0.13.0"
       }
-    ]
-  },
-  "version": 1
+    }
+  ],
+  "version" : 3
 }

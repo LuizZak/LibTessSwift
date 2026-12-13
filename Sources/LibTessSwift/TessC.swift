@@ -8,15 +8,15 @@
 
 import libtess2
 
-public enum WindingRule: Int, CustomStringConvertible, CaseIterable {
+public enum WindingRule: Int, CustomStringConvertible, CaseIterable, Sendable {
     case evenOdd
     case nonZero
     case positive
     case negative
     case absGeqTwo
-    
+
     public var description: String {
-        switch(self) {
+        switch self {
         case .evenOdd:
             return "evenOdd"
         case .nonZero:
@@ -31,13 +31,13 @@ public enum WindingRule: Int, CustomStringConvertible, CaseIterable {
     }
 }
 
-public enum ElementType: Int {
+public enum ElementType: Int, Sendable {
     case polygons
     case connectedPolygons
     case boundaryContours
 }
 
-public enum ContourOrientation {
+public enum ContourOrientation: Sendable {
     case original
     case clockwise
     case counterClockwise
@@ -45,20 +45,19 @@ public enum ContourOrientation {
 
 /// Wraps the low-level C libtess2 library in a nice interface for Swift
 open class TessC {
-    
-    /// Memory pooler - simple struct that is used as `userData` by the `TESSalloc`
+    /// Memory pool - simple struct that is used as `userData` by the `TESSalloc`
     /// methods.
     /// Nil, if not using memory pooling.
     var memoryPool: UnsafeMutablePointer<MemPool>?
-    /// Pointer to raw memory buffer used for memory pool - nil, if not using 
+    /// Pointer to raw memory buffer used for memory pool - nil, if not using
     /// memory pooling.
     var poolBuffer: UnsafeMutablePointer<UInt8>?
     /// Allocator - nil, if not using memory pooling.
     var ma: TESSalloc?
-    
+
     /// TESStesselator* tess
     var _tess: UnsafeMutablePointer<Tesselator>
-    
+
     /// The pointer to the Tesselator struct that represents the underlying
     /// libtess2 tesselator.
     ///
@@ -68,102 +67,107 @@ open class TessC {
     /// time of a `TessC` instance.
     ///
     /// If you want to manually manage a libtess2's tesselator lifetime, use
-    /// `Tesselator.create(allocator:)` and `Tesselator.destroy(_:Tesselator)` 
+    /// `Tesselator.create(allocator:)` and `Tesselator.destroy(_:Tesselator)`
     /// instead.
     public var tess: UnsafePointer<Tesselator> {
         return UnsafePointer(_tess)
     }
-    
+
     /// Whether to allow the output tesselated polygons to contain 0-area polys
     /// within.
     /// Defaults to false.
     public var noEmptyPolygons: Bool {
         get {
-            return tessGetNoEmptyPolygons(_tess)
+            _tess.pointee.getNoEmptyPolygons()
         }
         set {
-            tessSetNoEmptyPolygons(_tess, newValue)
+            _tess.pointee.setNoEmptyPolygons(newValue)
         }
     }
-    
+
     /// List of vertices tesselated.
     ///
     /// Is nil, until a tesselation (CVector3-variant) is performed.
     public var vertices: [CVector3]?
-    
+
     /// Raw list of vertices tesselated.
     ///
     /// Is nil, until a tesselation (any variant) is performed.
     public var verticesRaw: [TESSreal]?
-    
+
     /// List of elements tesselated.
     ///
     /// Is nil, until a tesselation is performed.
     public var elements: [Int]?
-    
+
     /// Number of vertices present.
     ///
     /// Is 0, until a tesselation is performed.
     public var vertexCount: Int = 0
-    
+
     /// Number of elements present.
     ///
     /// Is 0, until a tesselation is performed.
     public var elementCount: Int = 0
-    
+
     /// Tries to init this tesselator
     /// Optionally specifies whether to use memory pooling, and the memory size
     /// of the pool.
-    /// This can be usefull for cases of constrained memory usage, and reduces
+    /// This can be useful for cases of constrained memory usage, and reduces
     /// overhead of repeated malloc/free calls
     public init?(usePooling: Bool = true, poolSize: Int = 1024 * 1024 * 10) {
         if usePooling {
             poolBuffer = malloc(poolSize).assumingMemoryBound(to: UInt8.self)
             let bufferPtr = UnsafeMutableBufferPointer(start: poolBuffer, count: poolSize)
-            
+
             memoryPool = .allocate(capacity: 1)
             memoryPool?.pointee = MemPool(buffer: bufferPtr, size: 0)
-            
-            ma = TESSalloc(memalloc: poolAlloc,
-                           memrealloc: nil,
-                           memfree: poolFree,
-                           userData: memoryPool, meshEdgeBucketSize: 0,
-                           meshVertexBucketSize: 0, meshFaceBucketSize: 0,
-                           dictNodeBucketSize: 0, regionBucketSize: 0,
-                           extraVertices: 256)
-            
+
+            ma = TESSalloc(
+                memalloc: poolAlloc,
+                memrealloc: nil,
+                memfree: poolFree,
+                userData: memoryPool,
+                meshEdgeBucketSize: 0,
+                meshVertexBucketSize: 0,
+                meshFaceBucketSize: 0,
+                dictNodeBucketSize: 0,
+                regionBucketSize: 0,
+                extraVertices: 256
+            )
+
             guard let tess = Tesselator.create(allocator: &ma!) else {
                 // Free memory
                 free(poolBuffer!)
-                
+
                 // Tesselator failed to initialize
-                print("Failed to initialize tesselator")
                 return nil
             }
-            
+
             self._tess = tess
         } else {
             guard let tess = Tesselator.create(allocator: nil) else {
                 // Tesselator failed to initialize
-                print("Failed to initialize tesselator")
                 return nil
             }
-            
+
             self._tess = tess
         }
     }
-    
+
     deinit {
         // Free tesselator
         _tess.pointee.destroy()
+
         if let mem = poolBuffer {
             free(mem)
         }
+
         if let memoryPool = memoryPool {
             memoryPool.deallocate()
         }
     }
-    
+
     /// A raw access to libtess2's tessAddContour, providing the contour from
     /// a specified array, containing raw indexes.
     ///
@@ -178,16 +182,18 @@ open class TessC {
     ///   - vertexSize: Size of vertices. This will change the size of the stride
     /// when adding the contour, as well.
     open func addContourRaw(_ vertices: [TESSreal], vertexSize: VertexSize) {
-        if(vertices.count % vertexSize.rawValue != 0) {
+        if vertices.count % vertexSize.rawValue != 0 {
             print("Warning: Vertices array provided has wrong count! Expected multiple of \(vertexSize.rawValue), received \(vertices.count).")
         }
-        
-        _tess.pointee.addContour(size: Int32(vertexSize.rawValue),
-                                 pointer: vertices,
-                                 stride: CInt(MemoryLayout<TESSreal>.size * vertexSize.rawValue),
-                                 count: CInt(vertices.count / vertexSize.rawValue))
+
+        _tess.pointee.addContour(
+            size: Int32(vertexSize.rawValue),
+            pointer: vertices,
+            stride: CInt(MemoryLayout<TESSreal>.size * vertexSize.rawValue),
+            count: CInt(vertices.count / vertexSize.rawValue)
+        )
     }
-    
+
     /// Adds a new contour using a specified set of 3D points.
     ///
     /// - Parameters:
@@ -197,18 +203,19 @@ open class TessC {
     /// to orientation.
     open func addContour(_ vertices: [CVector3], _ forceOrientation: ContourOrientation = .original) {
         var vertices = vertices
-        
+
         // Re-orientation
-        if (forceOrientation != .original) {
+        if forceOrientation != .original {
             let area = signedArea(vertices)
+
             if (forceOrientation == .clockwise && area < 0.0) || (forceOrientation == .counterClockwise && area > 0.0) {
                 vertices = vertices.reversed()
             }
         }
-        
+
         _tess.pointee.addContour(size: 3, pointer: vertices, stride: CInt(MemoryLayout<CVector3>.size), count: CInt(vertices.count))
     }
-    
+
     /// Tesselates a given series of points, and returns the final vector
     /// representation and its indices.
     /// Can throw errors, in case tesselation failed.
@@ -225,42 +232,38 @@ open class TessC {
     /// coordinates.
     @discardableResult
     open func tessellateRaw(windingRule: WindingRule, elementType: ElementType, polySize: Int, vertexSize: VertexSize = .vertex3) throws -> (vertices: [TESSreal], indices: [Int]) {
-        
-        if(_tess.pointee.tesselate(windingRule: Int32(windingRule.rawValue), elementType: Int32(elementType.rawValue), polySize: Int32(polySize), vertexSize: Int32(vertexSize.rawValue), normal: nil) == 0) {
+        if _tess.pointee.tesselate(windingRule: Int32(windingRule.rawValue), elementType: Int32(elementType.rawValue), polySize: Int32(polySize), vertexSize: Int32(vertexSize.rawValue), normal: nil) == 0 {
             throw TessError.tesselationFailed
         }
-        
+
         // Fetch tesselation out
-        tessGetElements(_tess)
-        let verts = _tess.pointee.vertices!
-        let elems = _tess.pointee.elements!
-        let nverts = Int(_tess.pointee.vertexCount)
-        let nelems = Int(_tess.pointee.elementCount)
-        
-        let stride: Int = vertexSize.rawValue
-        
-        var output: [TESSreal] = Array(repeating: 0, count: nverts * stride)
-        output.withUnsafeMutableBufferPointer { body -> Void in
-            body.baseAddress?.assign(from: verts, count: nverts * stride)
-        }
+        let verts = _tess.pointee.getVertices()
+        let elements = _tess.pointee.getElements()
+        let nVerts = Int(_tess.pointee.getVertexCount())
+        let nElements = Int(_tess.pointee.getElementCount())
+        let stride = vertexSize.rawValue
+
+        let output = Array(UnsafeBufferPointer(start: verts, count: nVerts * stride))
+
         var indicesOut: [Int] = []
-        
-        for i in 0..<nelems {
-            let p = elems.advanced(by: i * polySize)
+
+        for i in 0..<nElements {
+            let p = elements + i * polySize
+
             for j in 0..<polySize where p[j] != ~TESSindex() {
                 indicesOut.append(Int(p[j]))
             }
         }
-        
+
         verticesRaw = output
-        vertexCount = nverts
-        elementCount = nelems
-        
-        elements = indicesOut
-        
+        vertexCount = nVerts
+        elementCount = nElements
+
+        self.elements = indicesOut
+
         return (output, indicesOut)
     }
-    
+
     /// Tesselates a given series of points, and returns the final vector
     /// representation and its indices.
     /// Can throw errors, in case tesselation failed.
@@ -277,40 +280,39 @@ open class TessC {
     /// coordinates.
     @discardableResult
     open func tessellate(windingRule: WindingRule, elementType: ElementType, polySize: Int, vertexSize: VertexSize = .vertex3) throws -> (vertices: [CVector3], indices: [Int]) {
-        
         let (verts, i) = try tessellateRaw(windingRule: windingRule, elementType: elementType, polySize: polySize, vertexSize: vertexSize)
-        
+
         var output: [CVector3] = []
         output.reserveCapacity(vertexCount)
-        
+
         let stride: Int = vertexSize.rawValue
         for i in 0..<vertexCount {
             let x = verts[i * stride]
             let y = verts[i * stride + 1]
             let z = vertexSize == .vertex3 ? verts[i * stride + 2] : 0
-            
+
             output.append(CVector3(x: x, y: y, z: z))
         }
-        
+
         vertices = output
-        
+
         return (output, i)
     }
-    
+
     private func signedArea(_ vertices: [CVector3]) -> TESSreal {
         var area: TESSreal = 0.0
-        
+
         for i in 0..<vertices.count {
             let v0 = vertices[i]
             let v1 = vertices[(i + 1) % vertices.count]
-            
+
             area += v0.x * v1.y
             area -= v0.y * v1.x
         }
-        
+
         return 0.5 * area
     }
-    
+
     public enum TessError: Error {
         /// Error when a tessTesselate() call fails.
         case tesselationFailed
@@ -318,7 +320,7 @@ open class TessC {
         /// failed.
         case tessCInitFailed
     }
-    
+
     /// Used to specify vertex sizing to underlying tesselator.
     ///
     /// - vertex2: Vertices have 2 coordinates.
@@ -339,20 +341,20 @@ public extension TessC {
         guard let tess = TessC() else {
             throw TessError.tessCInitFailed
         }
-        
+
         let polySize = 3
-        
+
         let contour = polygon.map {
             CVector3(x: $0.x, y: $0.y, z: 0.0)
         }
-        
+
         tess.addContour(contour)
-        
+
         try tess.tessellate(windingRule: .evenOdd, elementType: .polygons, polySize: polySize)
-        
+
         let result: [CVector3] = tess.vertices!
         var indices: [Int] = []
-        
+
         for i in 0..<tess.elementCount
         {
             for j in 0..<polySize
@@ -364,10 +366,10 @@ public extension TessC {
                 indices.append(index)
             }
         }
-        
+
         return (result, indices)
     }
-    
+
     /// Tesselates a set of 3d coordinates.
     ///
     /// Note that the third coordinate is ignored during tesselation, as the
@@ -379,22 +381,20 @@ public extension TessC {
         guard let tess = TessC() else {
             throw TessError.tessCInitFailed
         }
-        
+
         let polySize = 3
-        
+
         let contour = polygon.map {
             CVector3(x: $0.x, y: $0.y, z: $0.z)
         }
-        
+
         tess.addContour(contour)
-        
+
         try tess.tessellate(windingRule: .evenOdd, elementType: .polygons, polySize: polySize)
         var indices: [Int] = []
-        
-        for i in 0..<tess.elementCount
-        {
-            for j in 0..<polySize
-            {
+
+        for i in 0..<tess.elementCount {
+            for j in 0..<polySize {
                 let index = tess.elements![i * polySize + j]
                 if (index == -1) {
                     continue
@@ -402,7 +402,7 @@ public extension TessC {
                 indices.append(index)
             }
         }
-        
+
         return (tess.vertices!, indices)
     }
 }

@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import MiniLexer
 
 enum StreamReaderError: Error {
     case couldNotLoad
@@ -15,47 +16,37 @@ enum StreamReaderError: Error {
 /// File reader fit for reading from files with a high capacity output.
 /// Provides no buffering of data (i.e. cannot peek).
 final class FileReader {
-    
     var fileContents: String
-    var lines: [String]
-    var currentLine = 0
-    
+    let lexer: Lexer
+
     var isEndOfStream: Bool {
-        return currentLine == lines.count
+        return lexer.isEof()
     }
-    
+
     init(fileUrl: URL) throws {
-        let fileHandle = try FileHandle(forReadingFrom: fileUrl)
-        defer {
-            fileHandle.closeFile()
-        }
-        
-        if let string = String(data: fileHandle.readDataToEndOfFile(), encoding: .utf8) {
-            fileContents = string
-        } else {
+        let data = try Data(contentsOf: fileUrl)
+
+        guard let string = String(data: data, encoding: .utf8) else {
             throw StreamReaderError.couldNotLoad
         }
-        
-        lines = fileContents.components(separatedBy: "\n")
+
+        fileContents = string
+        lexer = Lexer(input: fileContents)
     }
-    
+
     init(string: String) {
         fileContents = string
-        lines = string.components(separatedBy: "\n")
+        lexer = Lexer(input: fileContents)
     }
-    
+
     func readLine() -> String? {
         guard !isEndOfStream else {
             return nil
         }
-        defer {
-            currentLine += 1
-        }
-        
-        return lines[currentLine]
-    }
-    
-    func readTrimmedLine() -> String? {
-        return readLine()?.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        let line = lexer.consume(until: "\n")
+        _=lexer.safeAdvance()
+
+        return String(line)
     }
 }

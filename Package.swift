@@ -1,4 +1,4 @@
-// swift-tools-version:4.2
+// swift-tools-version:6.0
 import PackageDescription
 
 let package = Package(
@@ -6,20 +6,27 @@ let package = Package(
     products: [
         .library(
             name: "LibTessSwift",
-            targets: ["LibTessSwift"]),
+            targets: ["LibTessSwift"]
+        ),
     ],
     dependencies: [
-        .package(url: "https://github.com/LuizZak/MiniLexer.git", .exact("0.9.5")),
+        .package(url: "https://github.com/LuizZak/MiniLexer.git", exact: "0.13.0"),
     ],
     targets: [
         .target(
-            name: "libtess2",
-            dependencies: []),
+            name: "libtess2"
+        ),
         .target(
             name: "LibTessSwift",
-            dependencies: ["libtess2"]),
+            dependencies: ["libtess2"]
+        ),
         .testTarget(
             name: "LibTessSwiftTests",
-            dependencies: ["LibTessSwift", "MiniLexer"]),
-    ]
+            dependencies: ["LibTessSwift", "MiniLexer"],
+            resources: [
+                .copy("Resources"),
+            ]
+        ),
+    ],
+    swiftLanguageModes: [.v6]
 )

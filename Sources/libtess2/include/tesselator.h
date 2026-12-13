@@ -218,28 +218,35 @@ SWIFT_COMPILE_NAME("Tesselator.tesselate(self:windingRule:elementType:polySize:v
 int tessTesselate( TESStesselator *_Nonnull tess, int windingRule, int elementType, int polySize, int vertexSize, const TESSreal*_Nullable normal );
 
 /// tessGetVertexCount() - Returns number of vertices in the tesselated output.
+SWIFT_COMPILE_NAME("Tesselator.getVertexCount(self:)")
 int tessGetVertexCount( TESStesselator *_Nonnull tess );
 
 /// tessGetVertices() - Returns pointer to first coordinate of first vertex.
+SWIFT_COMPILE_NAME("Tesselator.getVertices(self:)")
 const TESSreal*_Nonnull tessGetVertices( TESStesselator *_Nonnull tess );
 
 /// tessGetVertexIndices() - Returns pointer to first vertex index.
 /// Vertex indices can be used to map the generated vertices to the original vertices.
 /// Every point added using tessAddContour() will get a new index starting at 0.
 /// New vertices generated at the intersections of segments are assigned value TESS_UNDEF.
+SWIFT_COMPILE_NAME("Tesselator.getVertexIndices(self:)")
 const TESSindex*_Nonnull tessGetVertexIndices( TESStesselator *_Nonnull tess );
 
 /// tessGetElementCount() - Returns number of elements in the the tesselated output.
+SWIFT_COMPILE_NAME("Tesselator.getElementCount(self:)")
 int tessGetElementCount( TESStesselator *_Nonnull tess );
 
 /// tessGetElements() - Returns pointer to the first element.
+SWIFT_COMPILE_NAME("Tesselator.getElements(self:)")
 const TESSindex*_Nonnull tessGetElements( TESStesselator *_Nonnull tess );
 
 /// tessGetNoEmptyPolygons() - Returns whether a tesselator is set to not output empty polygons in the output.
+SWIFT_COMPILE_NAME("Tesselator.getNoEmptyPolygons(self:)")
 bool tessGetNoEmptyPolygons( TESStesselator *_Nonnull tess );
 
-/// tessSetNoEmptyPoltgons() - Sets whether a tesselator should disallow empty polygons in the output.
+/// tessSetNoEmptyPolygons() - Sets whether a tesselator should disallow empty polygons in the output.
 /// Default is FALSE.
+SWIFT_COMPILE_NAME("Tesselator.setNoEmptyPolygons(self:_:)")
 void tessSetNoEmptyPolygons( TESStesselator *_Nonnull tess, bool value );
     
 #ifdef __cplusplus
