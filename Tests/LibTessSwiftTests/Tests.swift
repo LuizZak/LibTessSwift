@@ -130,7 +130,7 @@ class Tests: XCTestCase {
         for data in loader.testCaseData().sorted(by: { $0.assetName < $1.assetName }) {
             print("Starting test '\(data.assetName)' winding: \(data.winding.description) (\(data.winding.rawValue)) element size: \(data.elementSize)...")
 
-            guard let pset = try loader.getAsset(name: data.assetName)?.polygon else {
+            guard let pset = loader.assets[data.assetName]?.polygon else {
                 XCTFail("Failed to find polygon from test asset data")
                 return
             }
@@ -197,11 +197,7 @@ extension DataLoader {
         ]
 
         for winding in windings {
-            for name in assetNames {
-                guard let asset = assets[name] else {
-                    continue
-                }
-
+            for (name, asset) in assets {
                 let testCase = TestCaseData(
                     assetName: name,
                     assetURL: asset.path,

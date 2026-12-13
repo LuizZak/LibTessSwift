@@ -13,10 +13,6 @@ import MiniLexer
 final class DataLoader {
     var assets: [String: Asset]
 
-    var assetNames: [String] {
-        Array(assets.keys)
-    }
-
     init() throws {
         let bundle = Resources.bundle
         assets = [:]
@@ -30,22 +26,13 @@ final class DataLoader {
 
             let fileName = name.components(separatedBy: ".").first ?? ""
 
-            assets[fileName] = Asset(name: fileName, path: path as URL)
-        }
-    }
+            var asset = Asset(name: fileName, path: path as URL)
 
-    func getAsset(name: String) throws -> Asset? {
-        guard let asset = assets[name] else {
-            return nil
-        }
-
-        if asset.polygon == nil {
             let reader = try Lexer(fileUrl: asset.path)
+            asset.polygon = try DataLoader.loadData(reader: reader)
 
-            assets[name]?.polygon = try DataLoader.loadData(reader: reader)
+            assets[fileName] = asset
         }
-
-        return assets[name]
     }
 
     static func loadData(reader: Lexer) throws -> PolygonSet {
