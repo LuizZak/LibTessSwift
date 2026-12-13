@@ -42,13 +42,7 @@ final class DataLoader {
         var currentColor = Color.white
         var currentOrientation = ContourOrientation.original
 
-        let trimCharacterSet = CharacterSet
-            .whitespacesAndNewlines
-            // Deal with a weird zero-width space character in input files which
-            // I cannot remove directly from those files.
-            .union(CharacterSet(charactersIn: "\u{FEFF}"))
-
-        while let line = reader.readLine()?.trimmingCharacters(in: trimCharacterSet) {
+        while let line = reader.readLine()?.trimmingCharacters(in: .whitespacesAndNewlines) {
             // Comment
             if line.hasPrefix("//") || line.hasPrefix("#") || line.hasPrefix(";") {
                 continue
