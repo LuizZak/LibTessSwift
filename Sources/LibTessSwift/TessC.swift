@@ -49,29 +49,16 @@ public class TessC {
     /// methods.
     /// Nil, if not using memory pooling.
     var memoryPool: UnsafeMutablePointer<MemPool>?
+
     /// Pointer to raw memory buffer used for memory pool - nil, if not using
     /// memory pooling.
     var poolBuffer: UnsafeMutablePointer<UInt8>?
+
     /// Allocator - nil, if not using memory pooling.
     var ma: TESSalloc?
 
     /// TESStesselator* tess
     var _tess: UnsafeMutablePointer<Tesselator>
-
-    /// The pointer to the Tesselator struct that represents the underlying
-    /// libtess2 tesselator.
-    ///
-    /// This pointer wraps the dynamically allocated underlying pointer, and is
-    /// automatically deallocated on deinit, so you don't need to (nor should!)
-    /// manually deallocate it, or keep it alive externally longer than the life
-    /// time of a `TessC` instance.
-    ///
-    /// If you want to manually manage a libtess2's tesselator lifetime, use
-    /// `Tesselator.create(allocator:)` and `Tesselator.destroy(_:Tesselator)`
-    /// instead.
-    var tess: UnsafePointer<Tesselator> {
-        return UnsafePointer(_tess)
-    }
 
     /// Whether to allow the output tesselated polygons to contain 0-area polys
     /// within.
